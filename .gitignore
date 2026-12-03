@@ -56,3 +56,7 @@ candy-machine-v2/test-crossmint-wallet.js
 # Generated cNFT metadata JSON (Pinata folder upload); do not commit
 /pinata-metadata-upload/
 /pinata-genesis-metadata/
+/pinata-zan-dubin-metadata/
+
+# Local campaign media staging (pin to IPFS; do not commit large binaries)
+/assets/zan-dubin-nft/

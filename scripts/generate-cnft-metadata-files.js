@@ -118,7 +118,10 @@ function main() {
     }
   }
 
-  const isVideo = /\.(mp4|webm|mov)(\?|$)/i.test(image);
+  // IPFS gateway URLs usually have no file extension, so --poster means video
+  // even when --image does not end in .mp4 / .webm / .mov.
+  const looksLikeVideo = /\.(mp4|webm|mov)(\?|$)/i.test(image);
+  const isVideo = Boolean(opts.poster) || looksLikeVideo;
   const fileType = isVideo ? "video/mp4" : "image/png";
 
   // Wallets and marketplaces use `image` for grid thumbnails, so a video needs a
