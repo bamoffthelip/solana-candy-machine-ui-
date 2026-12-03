@@ -107,6 +107,28 @@ export const PROJECTS: Record<string, ProjectMintConfig> = {
     // Limited edition: indexes 1..100 only.
     maxMetadataIndex: 100,
   },
+  "zan-dubin-nft": {
+    id: "zan-dubin-nft",
+    title: "Zan Dubin Protocol NFT",
+    description:
+      "A free digital collectible celebrating the power of consistent practice. Inspired by a fifteen-minute-per-day dance philosophy, this NFT tells the story of how small daily actions can lead to meaningful growth, confidence, and progress.",
+    mediaUrl: process.env.NEXT_PUBLIC_ZAN_DUBIN_MEDIA || DEFAULT_MEDIA,
+    mediaType: "video",
+    attributes: [
+      { trait_type: "Campaign", value: "Zan Dubin Protocol" },
+      { trait_type: "Edition", value: "Practice" },
+      { trait_type: "Type", value: "cNFT" },
+      { trait_type: "Network", value: "Solana" },
+    ],
+    promoNote:
+      "Free NFT digital collectible · Free wallet created for you · No crypto experience required",
+    metadataBaseUri:
+      process.env.NEXT_PUBLIC_ZAN_DUBIN_METADATA_URI || DEFAULT_METADATA_BASE,
+    nftNameTemplate: "ZDP NFT #{index}",
+    symbol: "UNIFY",
+    defaultStartMetadataIndex: 1,
+    maxMetadataIndex: 100,
+  },
 };
 
 export function listProjectIds(): string[] {
