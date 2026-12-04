@@ -152,22 +152,32 @@ export default async function handler(
     const collectionMetadata = findMetadataPda(umi, { mint: collectionMint });
     const collectionEdition = findMasterEditionPda(umi, { mint: collectionMint });
 
+    const sellerFeeBasisPoints = project.sellerFeeBasisPoints ?? 0;
+    const creators =
+      project.royaltyCreators && project.royaltyCreators.length > 0
+        ? project.royaltyCreators.map((creator) => ({
+            address: publicKey(creator.address),
+            verified: false as const,
+            share: creator.share,
+          }))
+        : [
+            {
+              address: authorityKeypair.publicKey,
+              verified: false as const,
+              share: 100,
+            },
+          ];
+
     const metadata: MetadataArgsArgs = {
       name: nftName,
       symbol: project.symbol,
       uri: metadataUri,
-      sellerFeeBasisPoints: 0,
+      sellerFeeBasisPoints,
       collection: {
         key: collectionMint,
         verified: false,
       },
-      creators: [
-        {
-          address: authorityKeypair.publicKey,
-          verified: false,
-          share: 100,
-        },
-      ],
+      creators,
       primarySaleHappened: false,
       isMutable: true,
       editionNonce: none<number>(),
