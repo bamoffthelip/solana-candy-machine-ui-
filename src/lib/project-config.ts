@@ -5,6 +5,12 @@
 
 export type ProjectAttribute = { trait_type: string; value: string };
 
+/** On-chain royalty recipient; shares across the list must sum to 100. */
+export type ProjectRoyaltyCreator = {
+  address: string;
+  share: number;
+};
+
 export type ProjectMintConfig = {
   /** URL segment, e.g. /mint/unify */
   id: string;
@@ -30,6 +36,16 @@ export type ProjectMintConfig = {
   collectionMint?: string;
   /** Optional: override env CNFT_MERKLE_TREE for this project. */
   merkleTree?: string;
+  /**
+   * Secondary-sale royalty in basis points (1000 = 10%). Defaults to 0 when omitted.
+   * Marketplace-honored on Solana; not fully protocol-enforced everywhere.
+   */
+  sellerFeeBasisPoints?: number;
+  /**
+   * Royalty recipients written into mint metadata. When omitted, the mint path
+   * falls back to the mint authority at 100% share (existing Unify behavior).
+   */
+  royaltyCreators?: ProjectRoyaltyCreator[];
   /** First index to use for metadata filenames when server assigns the next index (env can override). */
   defaultStartMetadataIndex: number;
   /**
@@ -126,6 +142,14 @@ export const PROJECTS: Record<string, ProjectMintConfig> = {
       process.env.NEXT_PUBLIC_ZAN_DUBIN_METADATA_URI || DEFAULT_METADATA_BASE,
     nftNameTemplate: "ZDP NFT #{index}",
     symbol: "UNIFY",
+    // 10% secondary royalty → Zan Dubin's wallet (no ZDP mints yet when added).
+    sellerFeeBasisPoints: 1000,
+    royaltyCreators: [
+      {
+        address: "7eHQNRGso5JcrYVCFoTSRagTtXdjbbmwsAsrRvJ73eYf",
+        share: 100,
+      },
+    ],
     defaultStartMetadataIndex: 1,
     maxMetadataIndex: 100,
   },
