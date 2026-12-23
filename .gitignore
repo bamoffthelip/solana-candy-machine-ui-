@@ -57,6 +57,7 @@ candy-machine-v2/test-crossmint-wallet.js
 /pinata-metadata-upload/
 /pinata-genesis-metadata/
 /pinata-zan-dubin-metadata/
+/pinata-collections/
 
 # Local campaign media staging (pin to IPFS; do not commit large binaries)
 /assets/zan-dubin-nft/

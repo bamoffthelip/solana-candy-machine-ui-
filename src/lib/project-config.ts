@@ -142,6 +142,7 @@ export const PROJECTS: Record<string, ProjectMintConfig> = {
       process.env.NEXT_PUBLIC_ZAN_DUBIN_METADATA_URI || DEFAULT_METADATA_BASE,
     nftNameTemplate: "ZDP NFT #{index}",
     symbol: "UNIFY",
+    collectionMint: "EiyrsSte4E6MkpQG2SMNZXr3Aj3X9cRH7Zmq1A4HHPbj",
     // 10% secondary royalty → Zan Dubin's wallet (no ZDP mints yet when added).
     sellerFeeBasisPoints: 1000,
     royaltyCreators: [
