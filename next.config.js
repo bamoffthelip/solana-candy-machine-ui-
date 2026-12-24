@@ -6,6 +6,11 @@ const nextConfig = {
     "@crossmint/client-sdk-react-base",
     "@crossmint/wallets-sdk",
   ],
+  async redirects() {
+    return [
+      { source: "/wallet/transfer", destination: "/wallet", permanent: false },
+    ];
+  },
 };
 
 module.exports = nextConfig

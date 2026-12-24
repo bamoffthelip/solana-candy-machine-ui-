@@ -1,7 +1,6 @@
 import { useEffect } from "react";
+import Link from "next/link";
 import confetti from "canvas-confetti";
-import { CROSSMINT_USER_COLLECTION_URL } from "../../../../lib/crossmint-links";
-
 type ClaimSuccessProps = {
   mintAddress: string;
   metadataIndex: number;
@@ -60,8 +59,9 @@ export function ClaimSuccess({
           <div className="rounded-lg border border-white/15 bg-black/30 p-4 text-left space-y-3">
             <p className="text-sm font-medium text-white/90">Access your wallet anytime</p>
             <p className="text-xs leading-snug opacity-70">
-              Open Crossmint&apos;s collection page and sign in with the <strong>same email or
-              Google</strong> you just used. Bookmark that page so you can find your NFT later.
+              Open your wallet to see this NFT, your SOL and USDC balances, and transfer NFTs to
+              another Solana wallet. Sign in with the <strong>same email or Google</strong> you just
+              used.
             </p>
             {recipient ? (
               <p className="text-[10px] leading-snug opacity-55">
@@ -77,14 +77,12 @@ export function ClaimSuccess({
                 </a>
               </p>
             ) : null}
-            <a
-              href={CROSSMINT_USER_COLLECTION_URL}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href="/wallet"
               className="inline-flex w-full items-center justify-center px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition text-sm font-medium"
             >
-              Open Crossmint wallet
-            </a>
+              Open my wallet
+            </Link>
           </div>
         ) : null}
 

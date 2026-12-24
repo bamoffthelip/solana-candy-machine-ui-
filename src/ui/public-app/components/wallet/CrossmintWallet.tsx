@@ -28,7 +28,12 @@ function isValidSolanaAddress(value: string): boolean {
   }
 }
 
-export function CrossmintNftTransfer() {
+/**
+ * "My Wallet": the signed-in user's Crossmint Solana wallet on unifycrypto.net.
+ * Shows the address (copy / Solscan), SOL and USDC balances, collectibles, and an
+ * NFT transfer form. Uses the same client session as the claim flow.
+ */
+export function CrossmintWallet() {
   const auth = useCrossmintAuth();
   const { wallet, status: walletStatus } = useCrossmintWallet();
 
@@ -37,6 +42,7 @@ export function CrossmintNftTransfer() {
   const [nfts, setNfts] = useState<WalletNftItem[]>([]);
   const [nftsLoading, setNftsLoading] = useState(false);
   const [nftsError, setNftsError] = useState("");
+  const [copied, setCopied] = useState(false);
 
   const [assetId, setAssetId] = useState("");
   const [recipient, setRecipient] = useState("");
@@ -72,16 +78,15 @@ export function CrossmintNftTransfer() {
       } else {
         const list = Array.isArray(data.assets) ? data.assets : [];
         setNfts(list);
-        if (list.length === 1 && !assetId) {
-          setAssetId(list[0].id);
-        }
+        // Pre-select the NFT only if the user has exactly one and hasn't picked anything yet.
+        setAssetId((prev) => (!prev && list.length === 1 ? list[0].id : prev));
       }
     } catch (err: unknown) {
       setNftsError(err instanceof Error ? err.message : "Could not load NFTs");
     } finally {
       setNftsLoading(false);
     }
-  }, [wallet, walletAddress, assetId]);
+  }, [wallet, walletAddress]);
 
   useEffect(() => {
     if (wallet && walletAddress) {
@@ -91,6 +96,17 @@ export function CrossmintNftTransfer() {
       setNfts([]);
     }
   }, [wallet, walletAddress, loadWalletData]);
+
+  const copyAddress = async () => {
+    if (!walletAddress) return;
+    try {
+      await navigator.clipboard.writeText(walletAddress);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard can be blocked by the browser; the address is still selectable on screen.
+    }
+  };
 
   const handleTransfer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,7 +128,7 @@ export function CrossmintNftTransfer() {
       return;
     }
     if (cleanRecipient === walletAddress) {
-      setTransferError("Destination address cannot be the same as your Crossmint wallet.");
+      setTransferError("Destination address cannot be the same as your wallet.");
       return;
     }
 
@@ -121,8 +137,8 @@ export function CrossmintNftTransfer() {
       setStatusNote("Initializing wallet signer…");
       await wallet.waitForInit();
 
-      // Crossmint's Wallet.send() always includes `amount`, which causes 400 on NFTs.
-      // Call the underlying transfer endpoint directly WITHOUT `amount`, then approve via SDK.
+      // Crossmint's Wallet.send() always includes `amount`, which makes NFT transfers fail.
+      // Call the transfer endpoint directly WITHOUT `amount`, then approve via the SDK.
       setStatusNote("Creating transfer transaction…");
       const tokenLocator = `solana:${cleanAsset}`;
       const body: Record<string, string> = { recipient: cleanRecipient };
@@ -146,9 +162,7 @@ export function CrossmintNftTransfer() {
         "";
 
       if (!created?.id || created.error || createdErrorMessage) {
-        throw new Error(
-          createdErrorMessage || "Crossmint rejected the transfer request."
-        );
+        throw new Error(createdErrorMessage || "Crossmint rejected the transfer request.");
       }
 
       setStatusNote(
@@ -157,11 +171,12 @@ export function CrossmintNftTransfer() {
       const approved = await wallet.approve({ transactionId: created.id });
 
       const txHash =
-        approved && "hash" in approved && typeof approved.hash === "string"
-          ? approved.hash
-          : "";
+        approved && "hash" in approved && typeof approved.hash === "string" ? approved.hash : "";
       const explorerLink =
-        approved && "explorerLink" in approved && typeof approved.explorerLink === "string" && approved.explorerLink
+        approved &&
+        "explorerLink" in approved &&
+        typeof approved.explorerLink === "string" &&
+        approved.explorerLink
           ? approved.explorerLink
           : txHash
             ? `https://solscan.io/tx/${txHash}`
@@ -175,13 +190,13 @@ export function CrossmintNftTransfer() {
         recipient: cleanRecipient,
       });
       setStatusNote("");
+      setAssetId("");
       void loadWalletData();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
+      const lower = msg.toLowerCase();
       const expiredHint =
-        msg.toLowerCase().includes("blockheight") ||
-        msg.toLowerCase().includes("expired") ||
-        msg.toLowerCase().includes("timeout")
+        lower.includes("blockheight") || lower.includes("expired") || lower.includes("timeout")
           ? " If the Solana transaction timed out while entering your email code, click Transfer NFT again — your signing session is now active."
           : "";
       setTransferError(`${msg}${expiredHint}`);
@@ -193,90 +208,128 @@ export function CrossmintNftTransfer() {
 
   const authBusy = auth.status === "initializing" || auth.status === "in-progress";
 
+  if (auth.status !== "logged-in") {
+    return (
+      <section className="rounded-xl border border-white/10 bg-black/30 p-5 space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold text-white">Sign in to see your wallet</h2>
+          <p className="text-xs opacity-70">
+            Use the same email or Google account you used to claim your NFT. Your wallet is
+            created automatically the first time you sign in.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          disabled={authBusy}
+          onClick={() => auth.login()}
+        >
+          {authBusy ? "Loading Crossmint…" : "Sign in with Crossmint"}
+        </button>
+      </section>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      {/* Sign-in / Wallet card */}
+      {/* Account + address */}
       <section className="rounded-xl border border-white/10 bg-black/30 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold text-white">1. Your Crossmint Wallet</h2>
-            <p className="text-xs opacity-70">
-              Sign in with the email or Google account you used to claim your NFT.
-            </p>
+            <h2 className="text-lg font-semibold text-white">Your Solana wallet</h2>
+            {auth.user?.email ? (
+              <p className="text-xs opacity-70">Signed in as {auth.user.email}</p>
+            ) : null}
           </div>
-          {auth.status === "logged-in" ? (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                className="btn btn-ghost btn-xs border border-white/15"
-                onClick={() => void loadWalletData()}
-                disabled={nftsLoading || !walletAddress}
-              >
-                {nftsLoading ? "Refreshing…" : "Refresh"}
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-xs border border-white/15"
-                onClick={() => void auth.logout()}
-              >
-                Sign out
-              </button>
-            </div>
-          ) : null}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="btn btn-ghost btn-xs border border-white/15"
+              onClick={() => void loadWalletData()}
+              disabled={nftsLoading || !walletAddress}
+            >
+              {nftsLoading ? "Refreshing…" : "Refresh"}
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-xs border border-white/15"
+              onClick={() => void auth.logout()}
+            >
+              Sign out
+            </button>
+          </div>
         </div>
 
-        {auth.status !== "logged-in" ? (
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            disabled={authBusy}
-            onClick={() => auth.login()}
-          >
-            {authBusy ? "Loading Crossmint…" : "Sign in with Crossmint"}
-          </button>
-        ) : walletStatus === "in-progress" || !walletAddress ? (
+        {walletStatus === "in-progress" || !walletAddress ? (
           <p className="text-sm opacity-75">Loading your Solana wallet…</p>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs">
-              <p className="opacity-70">Wallet address</p>
-              <p className="mt-1 break-all font-mono text-emerald-200">{walletAddress}</p>
-              {auth.user?.email ? (
-                <p className="mt-1 text-[11px] opacity-65">Signed in as {auth.user.email}</p>
-              ) : null}
-            </div>
-            <div className="rounded-lg border border-white/10 bg-black/25 p-3 text-xs">
-              <p className="opacity-70">Fee balance (Crossmint relayer bills ~0.001 USDC)</p>
-              {balances ? (
-                <div className="mt-1 space-y-0.5 font-mono">
-                  <p>USDC: {balances.usdc}</p>
-                  <p className="opacity-70">SOL: {balances.sol}</p>
-                </div>
-              ) : balanceError ? (
-                <p className="mt-1 text-red-300">{balanceError}</p>
-              ) : (
-                <p className="mt-1 opacity-60">Loading balances…</p>
-              )}
+          <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs space-y-2">
+            <p className="opacity-70">Wallet address (send SOL or USDC on Solana here to fund it)</p>
+            <p className="break-all font-mono text-emerald-200">{walletAddress}</p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn btn-ghost btn-xs border border-white/15"
+                onClick={() => void copyAddress()}
+              >
+                {copied ? "Copied!" : "Copy address"}
+              </button>
+              <a
+                href={`https://solscan.io/account/${walletAddress}`}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-ghost btn-xs border border-white/15"
+              >
+                View on Solscan
+              </a>
             </div>
           </div>
         )}
       </section>
 
-      {/* NFT picker + Transfer form */}
+      {/* Balances */}
       {walletAddress ? (
-        <section className="rounded-xl border border-white/10 bg-black/30 p-5 space-y-5">
+        <section className="rounded-xl border border-white/10 bg-black/30 p-5 space-y-3">
+          <h2 className="text-lg font-semibold text-white">Balances</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-lg border border-white/10 bg-black/25 p-3 text-xs">
+              <p className="opacity-70">SOL</p>
+              <p className="mt-1 font-mono text-base text-white">
+                {balances ? balances.sol : balanceError ? "—" : "Loading…"}
+              </p>
+            </div>
+            <div className="rounded-lg border border-white/10 bg-black/25 p-3 text-xs">
+              <p className="opacity-70">USDC</p>
+              <p className="mt-1 font-mono text-base text-white">
+                {balances ? balances.usdc : balanceError ? "—" : "Loading…"}
+              </p>
+            </div>
+          </div>
+          {balanceError ? (
+            <p className="text-xs text-red-300">Could not load balances: {balanceError}</p>
+          ) : (
+            <p className="text-[11px] opacity-60">
+              Transfers out of this wallet use about 0.001 USDC for the network fee. Keep a little
+              USDC here so transfers can go through.
+            </p>
+          )}
+        </section>
+      ) : null}
+
+      {/* Collectibles + transfer */}
+      {walletAddress ? (
+        <section id="transfer" className="rounded-xl border border-white/10 bg-black/30 p-5 space-y-5">
           <div>
-            <h2 className="text-lg font-semibold text-white">2. Select NFT & Destination</h2>
+            <h2 className="text-lg font-semibold text-white">Your collectibles</h2>
             <p className="text-xs opacity-70">
-              Click an NFT below or paste its Solana asset/mint address, then enter the recipient
-              wallet (for example, your Phantom or Solflare address).
+              Click an NFT to select it, or paste its Solana asset/mint address. Then enter the
+              destination wallet (for example, your Phantom or Solflare address) and transfer it.
             </p>
           </div>
 
           {nftsError ? (
             <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-              Could not auto-load NFTs: {nftsError}. You can still paste the asset address manually
-              below.
+              Could not load NFTs: {nftsError}. You can still paste the asset address manually below.
             </div>
           ) : null}
 
@@ -323,7 +376,7 @@ export function CrossmintNftTransfer() {
               })}
             </div>
           ) : (
-            <p className="text-xs opacity-65">No NFTs found in this wallet.</p>
+            <p className="text-xs opacity-65">No collectibles found in this wallet yet.</p>
           )}
 
           <form onSubmit={(e) => void handleTransfer(e)} className="space-y-4">

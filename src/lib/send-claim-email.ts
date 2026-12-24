@@ -10,7 +10,6 @@
  */
 
 import { Resend } from "resend";
-import { CROSSMINT_USER_COLLECTION_URL } from "./crossmint-links";
 import { getProjectConfigOrFallback } from "./project-config";
 
 export type ClaimEmailPayload = {
@@ -69,7 +68,7 @@ export async function sendClaimCompleteEmail(
     return { sent: false, reason: "Invalid recipient email" };
   }
 
-  const walletUrl = CROSSMINT_USER_COLLECTION_URL;
+  const walletUrl = `${appBaseUrl()}/wallet`;
   const solscanAccount = `https://solscan.io/account/${payload.walletAddress}`;
   const solscanToken = payload.assetId
     ? `https://solscan.io/token/${payload.assetId}`
@@ -84,10 +83,10 @@ export async function sendClaimCompleteEmail(
     promoNote ? "" : null,
     promoNote || null,
     "",
-    "Access your wallet anytime:",
+    "Open your wallet anytime to see your NFTs and balances:",
     walletUrl,
     "",
-    "Sign in to Crossmint with the same email or Google account you used to claim.",
+    "Sign in with the same email or Google account you used to claim.",
     "",
     `Wallet address: ${payload.walletAddress}`,
     `View wallet on Solscan: ${solscanAccount}`,
@@ -109,9 +108,9 @@ export async function sendClaimCompleteEmail(
           ? `<p style="margin: 0 0 16px; font-size: 14px; color: #444;">${escapeHtml(promoNote)}</p>`
           : ""
       }
-      <p style="margin: 0 0 8px;">Access your wallet anytime (bookmark this page):</p>
+      <p style="margin: 0 0 8px;">Open your wallet anytime to see your NFTs and balances (bookmark this page):</p>
       <p style="margin: 0 0 16px;">
-        <a href="${escapeAttr(walletUrl)}" style="color: #4f46e5;">Open Crossmint wallet</a>
+        <a href="${escapeAttr(walletUrl)}" style="color: #4f46e5;">Open my wallet</a>
       </p>
       <p style="margin: 0 0 16px; font-size: 14px; color: #444;">
         Sign in with the <strong>same email or Google</strong> you used to claim.
