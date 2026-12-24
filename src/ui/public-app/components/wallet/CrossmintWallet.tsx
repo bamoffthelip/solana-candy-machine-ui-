@@ -52,6 +52,7 @@ export function CrossmintWallet() {
   const [transferResult, setTransferResult] = useState<TransferResult | null>(null);
 
   const walletAddress = wallet?.address ?? "";
+  const selectedNft = nfts.find((n) => n.id === assetId.trim()) ?? null;
 
   const loadWalletData = useCallback(async () => {
     if (!wallet || !walletAddress) return;
@@ -365,11 +366,18 @@ export function CrossmintWallet() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-white">{nft.name}</p>
                       <p className="truncate font-mono text-[10px] opacity-65">{nft.id}</p>
-                      {nft.compressed ? (
-                        <span className="mt-1 inline-block rounded bg-white/10 px-1.5 py-0.5 text-[10px] opacity-80">
-                          Compressed NFT
-                        </span>
-                      ) : null}
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {nft.animationUrl ? (
+                          <span className="inline-block rounded bg-indigo-500/25 px-1.5 py-0.5 text-[10px] text-indigo-200">
+                            Video
+                          </span>
+                        ) : null}
+                        {nft.compressed ? (
+                          <span className="inline-block rounded bg-white/10 px-1.5 py-0.5 text-[10px] opacity-80">
+                            Compressed NFT
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
                   </button>
                 );
@@ -378,6 +386,43 @@ export function CrossmintWallet() {
           ) : (
             <p className="text-xs opacity-65">No collectibles found in this wallet yet.</p>
           )}
+
+          {selectedNft ? (
+            <div className="rounded-lg border border-white/15 bg-black/40 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-white">{selectedNft.name}</h3>
+                <a
+                  href={`https://solscan.io/token/${selectedNft.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[11px] underline opacity-75 hover:opacity-100"
+                >
+                  View on Solscan
+                </a>
+              </div>
+              {selectedNft.animationUrl ? (
+                <video
+                  key={selectedNft.id}
+                  src={selectedNft.animationUrl}
+                  poster={selectedNft.image || undefined}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  className="w-full max-h-80 rounded-lg bg-black object-contain"
+                />
+              ) : selectedNft.image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={selectedNft.image}
+                  alt={selectedNft.name}
+                  className="w-full max-h-80 rounded-lg bg-black/50 object-contain"
+                />
+              ) : null}
+              {selectedNft.description ? (
+                <p className="text-xs leading-relaxed opacity-75">{selectedNft.description}</p>
+              ) : null}
+            </div>
+          ) : null}
 
           <form onSubmit={(e) => void handleTransfer(e)} className="space-y-4">
             <div>

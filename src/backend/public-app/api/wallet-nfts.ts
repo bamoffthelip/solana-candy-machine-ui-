@@ -5,7 +5,9 @@ export type WalletNftItem = {
   id: string;
   name: string;
   symbol: string;
+  description: string;
   image: string;
+  animationUrl: string;
   compressed: boolean;
 };
 
@@ -15,8 +17,8 @@ type DasAsset = {
   burnt?: boolean;
   compression?: { compressed?: boolean };
   content?: {
-    metadata?: { name?: string; symbol?: string };
-    links?: { image?: string };
+    metadata?: { name?: string; symbol?: string; description?: string };
+    links?: { image?: string; animation_url?: string };
     files?: Array<{ uri?: string; mime?: string }>;
   };
 };
@@ -93,11 +95,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           item.content?.files?.find((f) => f.mime?.startsWith("image/"))?.uri ||
           item.content?.files?.[0]?.uri ||
           "";
+        const animationUrl =
+          item.content?.links?.animation_url ||
+          item.content?.files?.find((f) => f.mime?.startsWith("video/"))?.uri ||
+          "";
         return {
           id: item.id as string,
           name: item.content?.metadata?.name || "Unnamed NFT",
           symbol: item.content?.metadata?.symbol || "",
+          description: item.content?.metadata?.description || "",
           image,
+          animationUrl,
           compressed: Boolean(item.compression?.compressed),
         };
       });
