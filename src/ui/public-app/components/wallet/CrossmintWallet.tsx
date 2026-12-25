@@ -5,12 +5,27 @@ import {
   useWallet as useCrossmintWallet,
 } from "@crossmint/client-sdk-react-ui";
 import type { WalletNftItem } from "../../../../backend/public-app/api/wallet-nfts";
+import { WalletReceiveQr } from "./WalletReceiveQr";
+import {
+  WalletActivity,
+  parseCrossmintTransactions,
+  type WalletActivityItem,
+} from "./WalletActivity";
 
 type TransferResult = {
   transactionId: string;
   hash: string;
   explorerLink: string;
   assetId: string;
+  recipient: string;
+};
+
+type TokenSendResult = {
+  transactionId: string;
+  hash: string;
+  explorerLink: string;
+  token: "usdc" | "sol";
+  amount: string;
   recipient: string;
 };
 
@@ -42,8 +57,23 @@ export function CrossmintWallet() {
   const [nfts, setNfts] = useState<WalletNftItem[]>([]);
   const [nftsLoading, setNftsLoading] = useState(false);
   const [nftsError, setNftsError] = useState("");
+  const [activity, setActivity] = useState<WalletActivityItem[]>([]);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityError, setActivityError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [showQr, setShowQr] = useState(false);
 
+  // Send SOL / USDC form state
+  const [showSendTokens, setShowSendTokens] = useState(false);
+  const [sendToken, setSendToken] = useState<"usdc" | "sol">("usdc");
+  const [sendAmount, setSendAmount] = useState("");
+  const [sendRecipient, setSendRecipient] = useState("");
+  const [isSendingToken, setIsSendingToken] = useState(false);
+  const [sendStatusNote, setSendStatusNote] = useState("");
+  const [sendError, setSendError] = useState("");
+  const [sendResult, setSendResult] = useState<TokenSendResult | null>(null);
+
+  // NFT transfer form state
   const [assetId, setAssetId] = useState("");
   const [recipient, setRecipient] = useState("");
   const [isTransferring, setIsTransferring] = useState(false);
@@ -59,7 +89,9 @@ export function CrossmintWallet() {
 
     setBalanceError("");
     setNftsError("");
+    setActivityError("");
     setNftsLoading(true);
+    setActivityLoading(true);
 
     try {
       const bal = await wallet.balances();
@@ -87,6 +119,15 @@ export function CrossmintWallet() {
     } finally {
       setNftsLoading(false);
     }
+
+    try {
+      const txs = await wallet.transactions();
+      setActivity(parseCrossmintTransactions(txs));
+    } catch (err: unknown) {
+      setActivityError(err instanceof Error ? err.message : "Could not load activity");
+    } finally {
+      setActivityLoading(false);
+    }
   }, [wallet, walletAddress]);
 
   useEffect(() => {
@@ -95,6 +136,7 @@ export function CrossmintWallet() {
     } else {
       setBalances(null);
       setNfts([]);
+      setActivity([]);
     }
   }, [wallet, walletAddress, loadWalletData]);
 
@@ -106,6 +148,76 @@ export function CrossmintWallet() {
       setTimeout(() => setCopied(false), 1500);
     } catch {
       // Clipboard can be blocked by the browser; the address is still selectable on screen.
+    }
+  };
+
+  const handleSendToken = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!wallet || !walletAddress) return;
+
+    const cleanRecipient = sendRecipient.trim();
+    const cleanAmount = sendAmount.trim();
+    const numericAmount = Number(cleanAmount);
+
+    setSendError("");
+    setSendResult(null);
+    setSendStatusNote("");
+
+    if (!isValidSolanaAddress(cleanRecipient)) {
+      setSendError("Please enter a valid destination Solana wallet address.");
+      return;
+    }
+    if (cleanRecipient === walletAddress) {
+      setSendError("Destination address cannot be the same as your wallet.");
+      return;
+    }
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      setSendError("Please enter an amount greater than 0.");
+      return;
+    }
+    const available = balances ? Number(balances[sendToken]) : NaN;
+    if (Number.isFinite(available) && numericAmount > available) {
+      setSendError(
+        `Insufficient ${sendToken.toUpperCase()} balance (available: ${balances?.[sendToken]}).`
+      );
+      return;
+    }
+
+    setIsSendingToken(true);
+    try {
+      setSendStatusNote("Initializing wallet signer…");
+      await wallet.waitForInit();
+
+      setSendStatusNote(
+        "Creating and approving transfer… Check the Crossmint verification prompt (and your email if asked for a code)."
+      );
+      const result = await wallet.send(cleanRecipient, sendToken, cleanAmount);
+      const txHash = result?.hash ?? "";
+      const explorerLink =
+        result?.explorerLink || (txHash ? `https://solscan.io/tx/${txHash}` : "");
+
+      setSendResult({
+        transactionId: result?.transactionId ?? "",
+        hash: txHash,
+        explorerLink,
+        token: sendToken,
+        amount: cleanAmount,
+        recipient: cleanRecipient,
+      });
+      setSendStatusNote("");
+      setSendAmount("");
+      void loadWalletData();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const lower = msg.toLowerCase();
+      const expiredHint =
+        lower.includes("blockheight") || lower.includes("expired") || lower.includes("timeout")
+          ? " If the Solana transaction timed out while entering your email code, click Send again — your signing session is now active."
+          : "";
+      setSendError(`${msg}${expiredHint}`);
+      setSendStatusNote("");
+    } finally {
+      setIsSendingToken(false);
     }
   };
 
@@ -275,6 +387,13 @@ export function CrossmintWallet() {
               >
                 {copied ? "Copied!" : "Copy address"}
               </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-xs border border-white/15"
+                onClick={() => setShowQr((v) => !v)}
+              >
+                {showQr ? "Hide QR code" : "Receive QR"}
+              </button>
               <a
                 href={`https://solscan.io/account/${walletAddress}`}
                 target="_blank"
@@ -284,14 +403,24 @@ export function CrossmintWallet() {
                 View on Solscan
               </a>
             </div>
+            {showQr ? <WalletReceiveQr address={walletAddress} /> : null}
           </div>
         )}
       </section>
 
-      {/* Balances */}
+      {/* Balances + Send SOL/USDC */}
       {walletAddress ? (
-        <section className="rounded-xl border border-white/10 bg-black/30 p-5 space-y-3">
-          <h2 className="text-lg font-semibold text-white">Balances</h2>
+        <section className="rounded-xl border border-white/10 bg-black/30 p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold text-white">Balances</h2>
+            <button
+              type="button"
+              className="btn btn-ghost btn-xs border border-white/15"
+              onClick={() => setShowSendTokens((v) => !v)}
+            >
+              {showSendTokens ? "Close Send" : "Send SOL / USDC"}
+            </button>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-lg border border-white/10 bg-black/25 p-3 text-xs">
               <p className="opacity-70">SOL</p>
@@ -314,6 +443,119 @@ export function CrossmintWallet() {
               USDC here so transfers can go through.
             </p>
           )}
+
+          {showSendTokens ? (
+            <form
+              onSubmit={(e) => void handleSendToken(e)}
+              className="space-y-3 rounded-lg border border-white/10 bg-black/25 p-4"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-white/85">Token:</span>
+                {(["usdc", "sol"] as const).map((tok) => (
+                  <button
+                    key={tok}
+                    type="button"
+                    disabled={isSendingToken}
+                    onClick={() => setSendToken(tok)}
+                    className={`btn btn-xs ${
+                      sendToken === tok
+                        ? "btn-primary"
+                        : "btn-ghost border border-white/15"
+                    }`}
+                  >
+                    {tok.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-medium text-white/85">
+                    Amount ({sendToken.toUpperCase()})
+                  </label>
+                  {balances ? (
+                    <button
+                      type="button"
+                      disabled={isSendingToken}
+                      onClick={() => setSendAmount(balances[sendToken])}
+                      className="text-[11px] underline opacity-70 hover:opacity-100"
+                    >
+                      Max: {balances[sendToken]}
+                    </button>
+                  ) : null}
+                </div>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={sendAmount}
+                  onChange={(e) => setSendAmount(e.target.value)}
+                  placeholder={sendToken === "usdc" ? "e.g. 1.00" : "e.g. 0.05"}
+                  className="input input-bordered input-sm w-full bg-black/40 font-mono text-xs"
+                  disabled={isSendingToken}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-white/85 mb-1">
+                  Destination Solana Wallet Address
+                </label>
+                <input
+                  type="text"
+                  value={sendRecipient}
+                  onChange={(e) => setSendRecipient(e.target.value)}
+                  placeholder="Paste Phantom, Solflare, or other Solana address"
+                  className="input input-bordered input-sm w-full bg-black/40 font-mono text-xs"
+                  disabled={isSendingToken}
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="btn btn-primary btn-sm"
+                disabled={isSendingToken || !sendAmount.trim() || !sendRecipient.trim()}
+              >
+                {isSendingToken
+                  ? `Sending ${sendToken.toUpperCase()}…`
+                  : `Send ${sendToken.toUpperCase()}`}
+              </button>
+
+              {sendStatusNote ? (
+                <div className="rounded-lg border border-indigo-400/30 bg-indigo-500/10 p-3 text-xs text-indigo-100">
+                  {sendStatusNote}
+                </div>
+              ) : null}
+
+              {sendError ? (
+                <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-200 break-words">
+                  {sendError}
+                </div>
+              ) : null}
+
+              {sendResult ? (
+                <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-100 space-y-1">
+                  <p className="font-semibold text-emerald-200">
+                    Sent {sendResult.amount} {sendResult.token.toUpperCase()} on Solana
+                  </p>
+                  <p className="break-all">
+                    <span className="opacity-70">Recipient: </span>
+                    <span className="font-mono">{sendResult.recipient}</span>
+                  </p>
+                  {sendResult.explorerLink ? (
+                    <p>
+                      <a
+                        href={sendResult.explorerLink}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline text-emerald-200 hover:text-white"
+                      >
+                        View transaction on Solscan
+                      </a>
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+            </form>
+          ) : null}
         </section>
       ) : null}
 
@@ -506,6 +748,15 @@ export function CrossmintWallet() {
             </div>
           ) : null}
         </section>
+      ) : null}
+
+      {/* Recent activity */}
+      {walletAddress ? (
+        <WalletActivity
+          items={activity}
+          loading={activityLoading}
+          error={activityError}
+        />
       ) : null}
     </div>
   );
