@@ -11,6 +11,7 @@ import {
   parseCrossmintTransactions,
   type WalletActivityItem,
 } from "./WalletActivity";
+import { ensureWalletSigner, friendlyWalletError } from "./wallet-session";
 
 type TransferResult = {
   transactionId: string;
@@ -185,8 +186,8 @@ export function CrossmintWallet() {
 
     setIsSendingToken(true);
     try {
-      setSendStatusNote("Initializing wallet signer…");
-      await wallet.waitForInit();
+      setSendStatusNote("Preparing wallet signer…");
+      await ensureWalletSigner(wallet, auth.user?.email);
 
       setSendStatusNote(
         "Creating and approving transfer… Check the Crossmint verification prompt (and your email if asked for a code)."
@@ -208,13 +209,7 @@ export function CrossmintWallet() {
       setSendAmount("");
       void loadWalletData();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      const lower = msg.toLowerCase();
-      const expiredHint =
-        lower.includes("blockheight") || lower.includes("expired") || lower.includes("timeout")
-          ? " If the Solana transaction timed out while entering your email code, click Send again — your signing session is now active."
-          : "";
-      setSendError(`${msg}${expiredHint}`);
+      setSendError(friendlyWalletError(err, "send"));
       setSendStatusNote("");
     } finally {
       setIsSendingToken(false);
@@ -247,8 +242,8 @@ export function CrossmintWallet() {
 
     setIsTransferring(true);
     try {
-      setStatusNote("Initializing wallet signer…");
-      await wallet.waitForInit();
+      setStatusNote("Preparing wallet signer…");
+      await ensureWalletSigner(wallet, auth.user?.email);
 
       // Crossmint's Wallet.send() always includes `amount`, which makes NFT transfers fail.
       // Call the transfer endpoint directly WITHOUT `amount`, then approve via the SDK.
@@ -306,13 +301,7 @@ export function CrossmintWallet() {
       setAssetId("");
       void loadWalletData();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      const lower = msg.toLowerCase();
-      const expiredHint =
-        lower.includes("blockheight") || lower.includes("expired") || lower.includes("timeout")
-          ? " If the Solana transaction timed out while entering your email code, click Transfer NFT again — your signing session is now active."
-          : "";
-      setTransferError(`${msg}${expiredHint}`);
+      setTransferError(friendlyWalletError(err, "transfer"));
       setStatusNote("");
     } finally {
       setIsTransferring(false);
@@ -439,8 +428,8 @@ export function CrossmintWallet() {
             <p className="text-xs text-red-300">Could not load balances: {balanceError}</p>
           ) : (
             <p className="text-[11px] opacity-60">
-              Transfers out of this wallet use about 0.001 USDC for the network fee. Keep a little
-              USDC here so transfers can go through.
+              Crossmint charges a USDC fee for each send or transfer. A recent USDC send cost about
+              0.05 USDC. Keep some USDC here so transfers can go through.
             </p>
           )}
 

@@ -34,6 +34,12 @@ export const ContentContainer: React.FC<Props> = ({ children }) => {
             href="/basics"
           />
           </li>
+          <li>
+          <NavElement
+            label="My Wallet"
+            href="/wallet"
+          />
+          </li>
         </ul>
       </div>
     </div>
